@@ -1,36 +1,35 @@
 """Validador de la base de conocimiento: reglas muertas, ciclos, premisas huérfanas e incompatibles."""
 
 
-def validar_base(base_conocimiento):
-    preguntas = base_conocimiento.get("preguntas", {})
-    incompatibles = base_conocimiento.get("incompatibles", [])
-    reglas = base_conocimiento.get("reglas", [])
+def validar_base(base):
+    preguntas = base.get("preguntas", {})
+    incompatibles = base.get("incompatibles", [])
+    reglas = base.get("reglas", [])
 
     errores = []
     advertencias = []
 
-    conclusiones = {r["entonces"] for r in reglas}
+    conclusiones = {r.conclusion for r in reglas}
     ids_vistos = set()
 
     # 1. IDs duplicados y premisas sin pregunta ni regla que las concluya
     for r in reglas:
-        rid = r.get("id", "<sin_id>")
-        if rid in ids_vistos:
-            errores.append(f"ID de regla duplicado: '{rid}'.")
-        ids_vistos.add(rid)
+        if r.id in ids_vistos:
+            errores.append(f"ID de regla duplicado: '{r.id}'.")
+        ids_vistos.add(r.id)
 
-        for premisa in r.get("si", []):
+        for premisa in r.premisas:
             if premisa not in preguntas and premisa not in conclusiones:
                 errores.append(
-                    f"Regla '{rid}': la premisa '{premisa}' no tiene pregunta en 'preguntas' "
+                    f"Regla '{r.id}': la premisa '{premisa}' no tiene pregunta en 'preguntas' "
                     "ni la concluye ninguna regla."
                 )
 
     # 2. Detección de ciclos en el grafo de dependencias (DFS)
     grafo = {}
     for r in reglas:
-        for premisa in r.get("si", []):
-            grafo.setdefault(premisa, set()).add(r["entonces"])
+        for premisa in r.premisas:
+            grafo.setdefault(premisa, set()).add(r.conclusion)
 
     estado_nodo = {}
 
@@ -50,7 +49,7 @@ def validar_base(base_conocimiento):
             dfs_ciclo(nodo, [nodo])
 
     # 3. Revisión de hechos incompatibles
-    vocabulario = set(preguntas.keys()) | conclusiones | {p for r in reglas for p in r.get("si", [])}
+    vocabulario = set(preguntas.keys()) | conclusiones | {p for r in reglas for p in r.premisas}
     pares_incompatibles = []
     for par in incompatibles:
         if len(par) != 2:
@@ -67,22 +66,21 @@ def validar_base(base_conocimiento):
     while cambio:
         cambio = False
         for r in reglas:
-            if all(p in alcanzables for p in r.get("si", [])):
-                if r["entonces"] not in alcanzables:
-                    alcanzables.add(r["entonces"])
+            if all(p in alcanzables for p in r.premisas):
+                if r.conclusion not in alcanzables:
+                    alcanzables.add(r.conclusion)
                     cambio = True
 
     for r in reglas:
-        rid = r.get("id", "<sin_id>")
-        premisas = set(r.get("si", []))
+        premisas = set(r.premisas)
         for a, b in pares_incompatibles:
             if a in premisas and b in premisas:
                 errores.append(
-                    f"Regla muerta '{rid}': exige simultáneamente '{a}' y '{b}', que son incompatibles."
+                    f"Regla muerta '{r.id}': exige simultáneamente '{a}' y '{b}', que son incompatibles."
                 )
         if not all(p in alcanzables for p in premisas):
             errores.append(
-                f"Regla muerta '{rid}': nunca podrá dispararse desde las preguntas observables."
+                f"Regla muerta '{r.id}': nunca podrá dispararse desde las preguntas observables."
             )
 
     return {

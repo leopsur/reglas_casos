@@ -11,30 +11,34 @@ def generar_graficas(resultados_sim, ruta_salida="simulacion_comparada.png"):
 
     fig, axes = plt.subplots(3, 2, figsize=(13, 11))
 
-    for et, vals in ctrl.mf_cadencia.items():
-        axes[0, 0].plot(ctrl.u_cadencia, vals, label=et, linewidth=2)
+    # 1. Conjuntos difusos de Cadencia
+    for et in ctrl.cadencia.terms:
+        axes[0, 0].plot(ctrl.cadencia.universe, ctrl.cadencia[et].mf, label=et, linewidth=2)
     axes[0, 0].set_title("Conjuntos Difusos: Cadencia (rpm)")
     axes[0, 0].set_xlabel("Cadencia (rpm)")
     axes[0, 0].set_ylabel("Pertenencia")
     axes[0, 0].legend()
     axes[0, 0].grid(True, alpha=0.3)
 
-    for et, vals in ctrl.mf_pendiente.items():
-        axes[0, 1].plot(ctrl.u_pendiente, vals, label=et, linewidth=2)
+    # 2. Conjuntos difusos de Pendiente
+    for et in ctrl.pendiente.terms:
+        axes[0, 1].plot(ctrl.pendiente.universe, ctrl.pendiente[et].mf, label=et, linewidth=2)
     axes[0, 1].set_title("Conjuntos Difusos: Pendiente (%)")
     axes[0, 1].set_xlabel("Pendiente (%)")
     axes[0, 1].set_ylabel("Pertenencia")
     axes[0, 1].legend()
     axes[0, 1].grid(True, alpha=0.3)
 
-    for et, vals in ctrl.mf_asistencia.items():
-        axes[1, 0].plot(ctrl.u_asistencia, vals, label=et, linewidth=2)
+    # 3. Conjuntos difusos de Asistencia Motor
+    for et in ctrl.asistencia.terms:
+        axes[1, 0].plot(ctrl.asistencia.universe, ctrl.asistencia[et].mf, label=et, linewidth=2)
     axes[1, 0].set_title("Conjuntos Difusos: Asistencia Motor (W)")
     axes[1, 0].set_xlabel("Potencia (W)")
     axes[1, 0].set_ylabel("Pertenencia")
     axes[1, 0].legend()
     axes[1, 0].grid(True, alpha=0.3)
 
+    # 4. Perfil de ruta
     ax_p = axes[1, 1]
     ax_c = ax_p.twinx()
     l1 = ax_p.plot(t, resultados_sim["pendiente"], color="#d9534f", label="Pendiente (%)", linewidth=1.8)
@@ -47,6 +51,7 @@ def generar_graficas(resultados_sim, ruta_salida="simulacion_comparada.png"):
     ax_p.legend(lines, [l.get_label() for l in lines], loc="upper right")
     ax_p.grid(True, alpha=0.3)
 
+    # 5. Comparación de Potencia
     axes[2, 0].plot(t, resultados_sim["pot_dif"], label="Controlador Difuso (suave)", color="#2e7d32", linewidth=2.2)
     axes[2, 0].plot(t, resultados_sim["pot_cla"], label="Controlador Clásico (umbrales)", color="#ef6c00", linestyle="--", linewidth=1.6)
     axes[2, 0].axhline(250, color="black", linestyle=":", label="Límite UE 250 W")
@@ -57,6 +62,7 @@ def generar_graficas(resultados_sim, ruta_salida="simulacion_comparada.png"):
     axes[2, 0].legend()
     axes[2, 0].grid(True, alpha=0.3)
 
+    # 6. Evolución de Velocidad
     axes[2, 1].plot(t, resultados_sim["vel_dif"], label="Velocidad (Difuso)", color="#1565c0", linewidth=2)
     axes[2, 1].plot(t, resultados_sim["vel_cla"], label="Velocidad (Clásico)", color="#8e24aa", linestyle="--", linewidth=1.6)
     axes[2, 1].axhline(25.0, color="red", linestyle=":", label="Corte legal 25 km/h")

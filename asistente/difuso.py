@@ -1,114 +1,66 @@
 """Controlador difuso Mamdani para potencia de asistencia del motor (Reglamento UE 168/2013)."""
 
 import numpy as np
-
-
-def trimf(x, params):
-    a, b, c = params
-    y = np.zeros_like(x, dtype=float)
-    if b > a:
-        idx = (x >= a) & (x < b)
-        y[idx] = (x[idx] - a) / (b - a)
-    if c > b:
-        idx = (x > b) & (x <= c)
-        y[idx] = (c - x[idx]) / (c - b)
-    y[np.isclose(x, b)] = 1.0
-    return np.clip(y, 0.0, 1.0)
-
-
-def trapmf(x, params):
-    a, b, c, d = params
-    y = np.zeros_like(x, dtype=float)
-    if b > a:
-        idx = (x >= a) & (x < b)
-        y[idx] = (x[idx] - a) / (b - a)
-    y[(x >= b) & (x <= c)] = 1.0
-    if d > c:
-        idx = (x > c) & (x <= d)
-        y[idx] = (d - x[idx]) / (d - c)
-    return np.clip(y, 0.0, 1.0)
-
-
-def _centroide(x, mu):
-    area = float(np.sum((mu[:-1] + mu[1:]) * np.diff(x) * 0.5))
-    if area == 0.0:
-        return 0.0
-    momento = float(np.sum((x[:-1] * mu[:-1] + x[1:] * mu[1:]) * np.diff(x) * 0.5))
-    return momento / area
+import skfuzzy as fuzz
+from skfuzzy import control as ctrl
 
 
 class ControladorDifusoMotor:
-    """Controlador difuso de asistencia (0-250 W) según cadencia (0-120 rpm) y pendiente (-10% a +15%)."""
+    """Controlador difuso Mamdani con scikit-fuzzy para asistencia de bicicleta eléctrica."""
 
     def __init__(self):
-        self.u_cadencia = np.linspace(0, 120, 601)
-        self.u_pendiente = np.linspace(-10, 15, 501)
-        self.u_asistencia = np.linspace(0, 250, 501)
+        # 1. Universos de discurso (según tabla del dosier)
+        self.cadencia = ctrl.Antecedent(np.arange(0, 121, 1), "cadencia")
+        self.pendiente = ctrl.Antecedent(np.arange(-10, 15.5, 0.5), "pendiente")
+        self.asistencia = ctrl.Consequent(np.arange(0, 251, 1), "asistencia")
 
-        self.mf_cadencia = {
-            "baja": trapmf(self.u_cadencia, [0, 0, 35, 55]),
-            "media": trimf(self.u_cadencia, [45, 70, 95]),
-            "alta": trapmf(self.u_cadencia, [85, 105, 120, 120]),
-        }
+        # 2. Funciones de pertenencia
+        self.cadencia["baja"] = fuzz.trapmf(self.cadencia.universe, [0, 0, 35, 55])
+        self.cadencia["media"] = fuzz.trimf(self.cadencia.universe, [45, 70, 95])
+        self.cadencia["alta"] = fuzz.trapmf(self.cadencia.universe, [85, 105, 120, 120])
 
-        self.mf_pendiente = {
-            "bajada": trapmf(self.u_pendiente, [-10, -10, -4, -1]),
-            "llano": trimf(self.u_pendiente, [-2.5, 0, 3]),
-            "subida": trimf(self.u_pendiente, [1.5, 5.5, 9.5]),
-            "subida_fuerte": trapmf(self.u_pendiente, [8, 11, 15, 15]),
-        }
+        self.pendiente["bajada"] = fuzz.trapmf(self.pendiente.universe, [-10, -10, -4, -1])
+        self.pendiente["llano"] = fuzz.trimf(self.pendiente.universe, [-2.5, 0, 3])
+        self.pendiente["subida"] = fuzz.trimf(self.pendiente.universe, [1.5, 5.5, 9.5])
+        self.pendiente["subida_fuerte"] = fuzz.trapmf(self.pendiente.universe, [8, 11, 15, 15])
 
-        self.mf_asistencia = {
-            "nula": trimf(self.u_asistencia, [0, 0, 30]),
-            "suave": trimf(self.u_asistencia, [20, 75, 130]),
-            "media": trimf(self.u_asistencia, [110, 165, 215]),
-            "maxima": trapmf(self.u_asistencia, [195, 230, 250, 250]),
-        }
+        self.asistencia["nula"] = fuzz.trimf(self.asistencia.universe, [0, 0, 30])
+        self.asistencia["suave"] = fuzz.trimf(self.asistencia.universe, [20, 75, 130])
+        self.asistencia["media"] = fuzz.trimf(self.asistencia.universe, [110, 165, 215])
+        self.asistencia["maxima"] = fuzz.trapmf(self.asistencia.universe, [195, 230, 250, 250])
 
-        self.reglas = [
-            ("baja", "bajada", "nula"),
-            ("media", "bajada", "nula"),
-            ("alta", "bajada", "nula"),
-            ("baja", "llano", "suave"),
-            ("media", "llano", "suave"),
-            ("alta", "llano", "media"),
-            ("baja", "subida", "media"),
-            ("media", "subida", "media"),
-            ("alta", "subida", "maxima"),
-            ("baja", "subida_fuerte", "maxima"),
-            ("media", "subida_fuerte", "maxima"),
-            ("alta", "subida_fuerte", "maxima"),
+        # 3. Reglas difusas
+        reglas = [
+            ctrl.Rule(self.pendiente["bajada"], self.asistencia["nula"]),
+            ctrl.Rule(self.pendiente["llano"] & (self.cadencia["baja"] | self.cadencia["media"]), self.asistencia["suave"]),
+            ctrl.Rule(self.pendiente["llano"] & self.cadencia["alta"], self.asistencia["media"]),
+            ctrl.Rule(self.pendiente["subida"] & (self.cadencia["baja"] | self.cadencia["media"]), self.asistencia["media"]),
+            ctrl.Rule(self.pendiente["subida"] & self.cadencia["alta"], self.asistencia["maxima"]),
+            ctrl.Rule(self.pendiente["subida_fuerte"], self.asistencia["maxima"]),
         ]
 
+        self.sistema = ctrl.ControlSystem(reglas)
+        self.simulador = ctrl.ControlSystemSimulation(self.sistema)
+
     def calcular(self, cadencia_rpm, pendiente_pct, velocidad_kmh=15.0):
-        # Reglamento (UE) 168/2013 art. 2.2.h: corte si el ciclista deja de pedalear
+        # Reglamento (UE) 168/2013: sin pedaleo no hay asistencia
         if cadencia_rpm <= 0:
             return 0.0
 
-        cad = float(np.clip(cadencia_rpm, 0.0, 120.0))
-        pend = float(np.clip(pendiente_pct, -10.0, 15.0))
+        self.simulador.input["cadencia"] = float(np.clip(cadencia_rpm, 0, 120))
+        self.simulador.input["pendiente"] = float(np.clip(pendiente_pct, -10, 15))
+        self.simulador.compute()
+        potencia_base = float(self.simulador.output["asistencia"])
 
-        mu_c = {k: float(np.interp(cad, self.u_cadencia, v)) for k, v in self.mf_cadencia.items()}
-        mu_p = {k: float(np.interp(pend, self.u_pendiente, v)) for k, v in self.mf_pendiente.items()}
-
-        agregado = np.zeros_like(self.u_asistencia)
-        for et_c, et_p, et_s in self.reglas:
-            w = min(mu_c[et_c], mu_p[et_p])
-            if w > 0:
-                agregado = np.maximum(agregado, np.minimum(w, self.mf_asistencia[et_s]))
-
-        potencia_base = _centroide(self.u_asistencia, agregado)
-
-        # Reglamento (UE) 168/2013 art. 2.2.h: corte progresivo antes de 25 km/h y tope 250 W
+        # Corte progresivo entre 22 y 25 km/h
         if velocidad_kmh >= 25.0:
             factor_vel = 0.0
         elif velocidad_kmh > 22.0:
-            factor_vel = (25.0 - velocidad_kmh) / (25.0 - 22.0)
+            factor_vel = (25.0 - velocidad_kmh) / 3.0
         else:
             factor_vel = 1.0
 
         return float(np.clip(potencia_base * factor_vel, 0.0, 250.0))
-
 
 class ControladorEscalonadoClasico:
     """Controlador de comparación basado en umbrales rígidos (sin lógica difusa)."""

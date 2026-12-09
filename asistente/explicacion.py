@@ -1,55 +1,46 @@
-"""Módulo de explicación: responde '¿por qué me lo preguntas?' y '¿cómo lo has concluido?'."""
+def explicar(hecho, origen, nivel=0):
+    """Devuelve el árbol que justifica cómo se ha concluido un hecho."""
+    sangria = "  " * nivel
+    if hecho not in origen:
+        return [f"{sangria}{hecho}: dato inicial"]
+
+    regla = origen[hecho]
+    lineas = [f"{sangria}{hecho}: por {regla.id}"]
+    for premisa in regla.premisas:
+        lineas.extend(explicar(premisa, origen, nivel + 1))
+    return lineas
 
 
-class TrazadorExplicacion:
-    def __init__(self):
-        self.pasos = []
+def crear_preguntador_consola(preguntas, incompatibles, hechos_si, hechos_no):
+    """Crea la función preguntar(hecho, pila) usando los textos del YAML."""
+    def preguntar(hecho, pila):
+        if hecho in hechos_si:
+            return True
+        if hecho in hechos_no:
+            return False
 
-    def registrar_disparo(self, regla, estrategia):
-        self.pasos.append({
-            "regla_id": regla["id"],
-            "si": list(regla["si"]),
-            "entonces": regla["entonces"],
-            "estrategia": estrategia,
-        })
+        # Comprobar incompatibilidades con lo ya respondido
+        for a, b in incompatibles:
+            if (hecho == a and b in hechos_si) or (hecho == b and a in hechos_si):
+                hechos_no.add(hecho)
+                return False
 
-    def explicar_por_que_pregunta(self, hecho_preguntado, objetivo_actual, cadena_reglas):
-        """Explica al usuario por qué se le hace una pregunta durante el diagnóstico."""
-        lineas = [f"\n[Explicación - ¿Por qué te pregunto por '{hecho_preguntado}'?]"]
-        if cadena_reglas:
-            regla_inmediata = cadena_reglas[-1]
-            lineas.append(
-                f"  -> Estoy evaluando la regla '{regla_inmediata['id']}': "
-                f"SI {' Y '.join(regla_inmediata['si'])} ENTONCES {regla_inmediata['entonces']}."
-            )
-            if len(cadena_reglas) > 1:
-                ruta = " -> ".join(f"{r['id']} ({r['entonces']})" for r in reversed(cadena_reglas))
-                lineas.append(f"  -> Esto forma parte de la cadena para comprobar: {ruta}.")
-        elif objetivo_actual:
-            lineas.append(f"  -> Necesito saber este dato para verificar el objetivo '{objetivo_actual}'.")
-        else:
-            lineas.append("  -> Es un hecho observable inicial necesario para activar las reglas de diagnóstico.")
-        return "\n".join(lineas)
+        texto = preguntas.get(hecho, f"¿Es cierto «{hecho}»?")
+        while True:
+            resp = input(f"{texto} (s/n/porque): ").strip().lower()
+            if resp in ("porque", "por que", "¿por qué me lo preguntas?", "?"):
+                if pila:
+                    reglas_pila = ", ".join(reversed(pila))
+                    print(f"  -> Lo necesito para aplicar: {reglas_pila}")
+                else:
+                    print(f"  -> Es un dato inicial necesario para evaluar '{hecho}'.")
+            elif resp in ("s", "si", "sí"):
+                hechos_si.add(hecho)
+                return True
+            elif resp in ("n", "no"):
+                hechos_no.add(hecho)
+                return False
+            else:
+                print("  Responde 's', 'n' o 'porque'.")
 
-    def explicar_como_concluido(self, hechos_iniciales, conclusiones):
-        """Explica cómo se llegó a las conclusiones nombrando cada regla utilizada."""
-        if not self.pasos:
-            return (
-                "\n[Explicación - ¿Cómo lo he concluido?]\n"
-                "  No se ha disparado ninguna regla con los hechos proporcionados, "
-                "por lo que no se ha alcanzado ninguna conclusión."
-            )
-
-        lineas = ["\n[Explicación - ¿Cómo lo he concluido?]"]
-        if hechos_iniciales:
-            lineas.append(f"  Hechos iniciales confirmados: {', '.join(sorted(hechos_iniciales))}")
-        lineas.append("  Cadena de inferencia aplicada:")
-        for i, paso in enumerate(self.pasos, start=1):
-            premisas_txt = " Y ".join(paso["si"])
-            lineas.append(
-                f"    {i}. Regla '{paso['regla_id']}' (estrategia: {paso['estrategia']}): "
-                f"como se cumple [{premisas_txt}], concluyo -> '{paso['entonces']}'."
-            )
-        if conclusiones:
-            lineas.append(f"  Conclusiones finales alcanzadas: {', '.join(sorted(conclusiones))}")
-        return "\n".join(lineas)
+    return preguntar
