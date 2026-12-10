@@ -12,7 +12,7 @@ def validar_base(base):
     conclusiones = {r.conclusion for r in reglas}
     ids_vistos = set()
 
-    # 1. IDs duplicados y premisas sin pregunta ni regla que las concluya
+    # 1. IDs duplicados y premisas sin pregunta ni regla que las concluya.
     for r in reglas:
         if r.id in ids_vistos:
             errores.append(f"ID de regla duplicado: '{r.id}'.")
@@ -25,7 +25,7 @@ def validar_base(base):
                     "ni la concluye ninguna regla."
                 )
 
-    # 2. Detección de ciclos en el grafo de dependencias (DFS)
+    # 2. Detección de ciclos en el grafo de dependencias (DFS).
     grafo = {}
     for r in reglas:
         for premisa in r.premisas:
@@ -48,7 +48,7 @@ def validar_base(base):
         if estado_nodo.get(nodo, 0) == 0:
             dfs_ciclo(nodo, [nodo])
 
-    # 3. Revisión de hechos incompatibles
+    # 3. Revisión de hechos incompatibles.
     vocabulario = set(preguntas.keys()) | conclusiones | {p for r in reglas for p in r.premisas}
     pares_incompatibles = []
     for par in incompatibles:
@@ -60,7 +60,7 @@ def validar_base(base):
         if a not in vocabulario or b not in vocabulario:
             advertencias.append(f"Par incompatible [{a}, {b}] contiene un hecho no usado en preguntas ni reglas.")
 
-    # 4. Reglas muertas (exigen hechos incompatibles o premisas inalcanzables)
+    # 4. Reglas muertas (exigen hechos incompatibles o premisas inalcanzables).
     alcanzables = set(preguntas.keys())
     cambio = True
     while cambio:

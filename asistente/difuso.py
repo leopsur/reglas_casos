@@ -9,12 +9,12 @@ class ControladorDifusoMotor:
     """Controlador difuso Mamdani con scikit-fuzzy para asistencia de bicicleta eléctrica."""
 
     def __init__(self):
-        # 1. Universos de discurso (según tabla del dosier)
+        # 1. Universos de discurso (según tabla del dosier).
         self.cadencia = ctrl.Antecedent(np.arange(0, 121, 1), "cadencia")
         self.pendiente = ctrl.Antecedent(np.arange(-10, 15.5, 0.5), "pendiente")
         self.asistencia = ctrl.Consequent(np.arange(0, 251, 1), "asistencia")
 
-        # 2. Funciones de pertenencia
+        # 2. Funciones de pertenencia.
         self.cadencia["baja"] = fuzz.trapmf(self.cadencia.universe, [0, 0, 35, 55])
         self.cadencia["media"] = fuzz.trimf(self.cadencia.universe, [45, 70, 95])
         self.cadencia["alta"] = fuzz.trapmf(self.cadencia.universe, [85, 105, 120, 120])
@@ -29,7 +29,7 @@ class ControladorDifusoMotor:
         self.asistencia["media"] = fuzz.trimf(self.asistencia.universe, [110, 165, 215])
         self.asistencia["maxima"] = fuzz.trapmf(self.asistencia.universe, [195, 230, 250, 250])
 
-        # 3. Reglas difusas
+        # 3. Reglas difusas.
         reglas = [
             ctrl.Rule(self.pendiente["bajada"], self.asistencia["nula"]),
             ctrl.Rule(self.pendiente["llano"] & (self.cadencia["baja"] | self.cadencia["media"]), self.asistencia["suave"]),

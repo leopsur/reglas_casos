@@ -10,7 +10,7 @@ from asistente.validador import validar_base
 from asistente.simulacion import ejecutar_simulacion
 from asistente.graficas import generar_graficas
 
-
+# Convertir diferentes representaciones de verdadero y falso en booleanos.
 def _normalizar_bool(val):
     if isinstance(val, bool):
         return val
@@ -18,7 +18,7 @@ def _normalizar_bool(val):
         return val.strip().lower() in ("s", "si", "sí", "true", "yes", "1")
     return bool(val)
 
-
+# Ejecutar el diagnóstico interactivo del sistema experto.
 def cmd_diagnosticar(args):
     base = cargar_base(args.reglas)
     reglas = base["reglas"]
@@ -76,7 +76,7 @@ def cmd_diagnosticar(args):
                 for linea in explicar(c, origen):
                     print(" ", linea)
 
-
+# Comprobación que la base de conocimientos no contenga errores.
 def cmd_validar(args):
     base = cargar_base(args.reglas)
     informe = validar_base(base)
@@ -93,7 +93,7 @@ def cmd_validar(args):
         sys.exit(1)
     print("\n[OK] La base de conocimiento es válida: sin reglas muertas, ciclos ni errores.")
 
-
+# Ejecutar los casos de prueba definidos en el archivo casos.yaml.
 def cmd_probar(args):
     base = cargar_base(args.reglas)
     datos_casos = cargar_yaml(args.casos) or {}
@@ -131,7 +131,7 @@ def cmd_probar(args):
     if fallos > 0:
         sys.exit(1)
 
-
+# Ejecutar la simulación y comparar el control difuso con el control clásico.
 def cmd_simular(args):
     print("=== SIMULACIÓN COMPARADA: CONTROL DIFUSO VS CONTROL CLÁSICO ===")
     res = ejecutar_simulacion(duracion_s=args.duracion)
@@ -150,7 +150,7 @@ def cmd_simular(args):
     print(f"{'Velocidad media (km/h)':<30} | {m_dif['velocidad_media_kmh']:>15.2f} | {m_cla['velocidad_media_kmh']:>15.2f}")
     print(f"\nGráficas guardadas en: {ruta_img}")
 
-
+# Función principal.
 def main():
     parser = argparse.ArgumentParser(description="Sistema Experto y Control Difuso - Bicicleta Eléctrica")
     subparsers = parser.add_subparsers(dest="comando", required=True)

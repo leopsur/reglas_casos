@@ -103,7 +103,7 @@ def atras(objetivo, reglas, hechos, preguntar, estrategia=por_prioridad, pila=()
             return True
         return False
 
-    # Ordenamos las reglas candidatas según la estrategia elegida
+    # Ordenamos las reglas candidatas según la estrategia elegida.
     ordenadas = sorted(
         candidatas,
         key=lambda r: (r.prioridad, len(r.premisas)) if estrategia == por_prioridad else (len(r.premisas), r.prioridad),

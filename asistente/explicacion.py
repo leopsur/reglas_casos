@@ -19,7 +19,7 @@ def crear_preguntador_consola(preguntas, incompatibles, hechos_si, hechos_no):
         if hecho in hechos_no:
             return False
 
-        # Comprobar incompatibilidades con lo ya respondido
+        # Comprobar incompatibilidades con lo ya respondido.
         for a, b in incompatibles:
             if (hecho == a and b in hechos_si) or (hecho == b and a in hechos_si):
                 hechos_no.add(hecho)
